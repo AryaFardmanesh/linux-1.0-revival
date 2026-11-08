@@ -1,3 +1,6 @@
+[org 0x7C00]
+[bits 16]
+
 ;
 ; SYS_SIZE is the number of clicks (16 bytes) to be loaded.
 ; 0x7F00 is 0x7F000 bytes = 508kB, more than enough for current
@@ -31,15 +34,15 @@ SYSSIZE = DEF_SYSSIZE
 
 .text
 
-SETUPSECS = 4				; nr of setup-sectors
-BOOTSEG   = 0x07C0			; original address of boot-sector
-INITSEG   = DEF_INITSEG			; we move boot here - out of the way
-SETUPSEG  = DEF_SETUPSEG		; setup starts here
-SYSSEG    = DEF_SYSSEG			; system loaded at 0x10000 (65536).
+SETUPSECS equ 4				; nr of setup-sectors
+BOOTSEG   equ 0x07C0			; original address of boot-sector
+INITSEG   equ DEF_INITSEG			; we move boot here - out of the way
+SETUPSEG  equ DEF_SETUPSEG		; setup starts here
+SYSSEG    equ DEF_SYSSEG			; system loaded at 0x10000 (65536).
 
 ; ROOT_DEV & SWAP_DEV are now written by "build".
-ROOT_DEV = 0
-SWAP_DEV = 0
+ROOT_DEV equ 0
+SWAP_DEV equ 0
 #ifndef SVGA_MODE
 #define SVGA_MODE ASK_VGA
 #endif
