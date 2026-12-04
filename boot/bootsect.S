@@ -1,3 +1,17 @@
+/**
+ * linux-1.0-revival/boot/bootsect.S
+ *
+ * Bootloader sector file
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ * Modernization & Porting:
+ *   Copyright (C) 2026 Arya Fardmanesh <AryaFardmanesh.1383@gmail.com>
+ *
+ * Original Authors & Historical Lineage:
+ *   Copyright (C) 1991, 1992 Linus Torvalds
+ */
+
 [org 0x7C00]
 [bits 16]
 [cpu 386]
@@ -33,7 +47,7 @@ SYSSIZE equ DEF_SYSSIZE
 ; read errors will result in a unbreakable loop. Reboot by hand. It
 ; loads pretty fast by getting whole tracks at a time whenever possible.
 
-.text:
+section .text
 
 SETUPSECS equ 4				; nr of setup-sectors
 BOOTSEG   equ 0x07C0			; original address of boot-sector
