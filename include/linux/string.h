@@ -4,416 +4,409 @@
 #include <linux/types.h>	/* for size_t */
 
 #ifndef NULL
-#define NULL ((void *) 0)
+#define NULL ((void *)0)
 #endif
 
 /*
- * This string-include defines all string functions as inline
- * functions. Use gcc. It also assumes ds=es=data space, this should be
- * normal. Most of the string-functions are rather heavily hand-optimized,
- * see especially strtok,strstr,str[c]spn. They should work, but are not
- * very easy to understand. Everything is done entirely within the register
- * set, making the functions fast and clean. String instructions have been
- * used through-out, making for "slightly" unclear code :-)
+ * String and memory routines for the Linux 1.0 revival.
  *
- *		Copyright (C) 1991, 1992 Linus Torvalds
+ * The original implementation used GCC inline assembly written for
+ * early GCC versions. Modern GCC rejects several of those constructs
+ * because input operands were also listed as clobbered registers.
+ *
+ * These implementations preserve the historical interfaces and
+ * semantics while allowing modern GCC to perform register allocation
+ * and optimization safely.
+ *
+ * Copyright (C) 1991, 1992 Linus Torvalds
  */
- 
-extern inline char * strcpy(char * dest,const char *src)
-{
-__asm__("cld\n"
-	"1:\tlodsb\n\t"
-	"stosb\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b"
-	: /* no output */
-	:"S" (src),"D" (dest):"si","di","ax","memory");
-return dest;
-}
 
-extern inline char * strncpy(char * dest,const char *src,size_t count)
-{
-__asm__("cld\n"
-	"1:\tdecl %2\n\t"
-	"js 2f\n\t"
-	"lodsb\n\t"
-	"stosb\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b\n\t"
-	"rep\n\t"
-	"stosb\n"
-	"2:"
-	: /* no output */
-	:"S" (src),"D" (dest),"c" (count):"si","di","ax","cx","memory");
-return dest;
-}
-
-extern inline char * strcat(char * dest,const char * src)
-{
-__asm__("cld\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"decl %1\n"
-	"1:\tlodsb\n\t"
-	"stosb\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b"
-	: /* no output */
-	:"S" (src),"D" (dest),"a" (0),"c" (0xffffffff):"si","di","ax","cx");
-return dest;
-}
-
-extern inline char * strncat(char * dest,const char * src,size_t count)
-{
-__asm__("cld\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"decl %1\n\t"
-	"movl %4,%3\n"
-	"1:\tdecl %3\n\t"
-	"js 2f\n\t"
-	"lodsb\n\t"
-	"stosb\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b\n"
-	"2:\txorl %2,%2\n\t"
-	"stosb"
-	: /* no output */
-	:"S" (src),"D" (dest),"a" (0),"c" (0xffffffff),"g" (count)
-	:"si","di","ax","cx","memory");
-return dest;
-}
-
-extern inline int strcmp(const char * cs,const char * ct)
-{
-register int __res __asm__("ax");
-__asm__("cld\n"
-	"1:\tlodsb\n\t"
-	"scasb\n\t"
-	"jne 2f\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b\n\t"
-	"xorl %%eax,%%eax\n\t"
-	"jmp 3f\n"
-	"2:\tmovl $1,%%eax\n\t"
-	"jb 3f\n\t"
-	"negl %%eax\n"
-	"3:"
-	:"=a" (__res):"D" (cs),"S" (ct):"si","di");
-return __res;
-}
-
-extern inline int strncmp(const char * cs,const char * ct,size_t count)
-{
-register int __res __asm__("ax");
-__asm__("cld\n"
-	"1:\tdecl %3\n\t"
-	"js 2f\n\t"
-	"lodsb\n\t"
-	"scasb\n\t"
-	"jne 3f\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b\n"
-	"2:\txorl %%eax,%%eax\n\t"
-	"jmp 4f\n"
-	"3:\tmovl $1,%%eax\n\t"
-	"jb 4f\n\t"
-	"negl %%eax\n"
-	"4:"
-	:"=a" (__res):"D" (cs),"S" (ct),"c" (count):"si","di","cx");
-return __res;
-}
-
-extern inline char * strchr(const char * s,char c)
-{
-register char * __res __asm__("ax");
-__asm__("cld\n\t"
-	"movb %%al,%%ah\n"
-	"1:\tlodsb\n\t"
-	"cmpb %%ah,%%al\n\t"
-	"je 2f\n\t"
-	"testb %%al,%%al\n\t"
-	"jne 1b\n\t"
-	"movl $1,%1\n"
-	"2:\tmovl %1,%0\n\t"
-	"decl %0"
-	:"=a" (__res):"S" (s),"0" (c):"si");
-return __res;
-}
-
-extern inline char * strrchr(const char * s,char c)
-{
-register char * __res __asm__("dx");
-__asm__("cld\n\t"
-	"movb %%al,%%ah\n"
-	"1:\tlodsb\n\t"
-	"cmpb %%ah,%%al\n\t"
-	"jne 2f\n\t"
-	"movl %%esi,%0\n\t"
-	"decl %0\n"
-	"2:\ttestb %%al,%%al\n\t"
-	"jne 1b"
-	:"=d" (__res):"0" (0),"S" (s),"a" (c):"ax","si");
-return __res;
-}
-
-extern inline size_t strspn(const char * cs, const char * ct)
-{
-register char * __res __asm__("si");
-__asm__("cld\n\t"
-	"movl %4,%%edi\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %%ecx\n\t"
-	"decl %%ecx\n\t"
-	"movl %%ecx,%%edx\n"
-	"1:\tlodsb\n\t"
-	"testb %%al,%%al\n\t"
-	"je 2f\n\t"
-	"movl %4,%%edi\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"je 1b\n"
-	"2:\tdecl %0"
-	:"=S" (__res):"a" (0),"c" (0xffffffff),"0" (cs),"g" (ct)
-	:"ax","cx","dx","di");
-return __res-cs;
-}
-
-extern inline size_t strcspn(const char * cs, const char * ct)
-{
-register char * __res __asm__("si");
-__asm__("cld\n\t"
-	"movl %4,%%edi\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %%ecx\n\t"
-	"decl %%ecx\n\t"
-	"movl %%ecx,%%edx\n"
-	"1:\tlodsb\n\t"
-	"testb %%al,%%al\n\t"
-	"je 2f\n\t"
-	"movl %4,%%edi\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"jne 1b\n"
-	"2:\tdecl %0"
-	:"=S" (__res):"a" (0),"c" (0xffffffff),"0" (cs),"g" (ct)
-	:"ax","cx","dx","di");
-return __res-cs;
-}
-
-extern inline char * strpbrk(const char * cs,const char * ct)
-{
-register char * __res __asm__("si");
-__asm__("cld\n\t"
-	"movl %4,%%edi\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %%ecx\n\t"
-	"decl %%ecx\n\t"
-	"movl %%ecx,%%edx\n"
-	"1:\tlodsb\n\t"
-	"testb %%al,%%al\n\t"
-	"je 2f\n\t"
-	"movl %4,%%edi\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"jne 1b\n\t"
-	"decl %0\n\t"
-	"jmp 3f\n"
-	"2:\txorl %0,%0\n"
-	"3:"
-	:"=S" (__res):"a" (0),"c" (0xffffffff),"0" (cs),"g" (ct)
-	:"ax","cx","dx","di");
-return __res;
-}
-
-extern inline char * strstr(const char * cs,const char * ct)
-{
-register char * __res __asm__("ax");
-__asm__("cld\n\t" \
-	"movl %4,%%edi\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %%ecx\n\t"
-	"decl %%ecx\n\t"	/* NOTE! This also sets Z if searchstring='' */
-	"movl %%ecx,%%edx\n"
-	"1:\tmovl %4,%%edi\n\t"
-	"movl %%esi,%%eax\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repe\n\t"
-	"cmpsb\n\t"
-	"je 2f\n\t"		/* also works for empty string, see above */
-	"xchgl %%eax,%%esi\n\t"
-	"incl %%esi\n\t"
-	"cmpb $0,-1(%%eax)\n\t"
-	"jne 1b\n\t"
-	"xorl %%eax,%%eax\n\t"
-	"2:"
-	:"=a" (__res):"0" (0),"c" (0xffffffff),"S" (cs),"g" (ct)
-	:"cx","dx","di","si");
-return __res;
-}
-
-extern inline size_t strlen(const char * s)
-{
-register int __res __asm__("cx");
-__asm__("cld\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %0\n\t"
-	"decl %0"
-	:"=c" (__res):"D" (s),"a" (0),"0" (0xffffffff):"di");
-return __res;
-}
-
-extern char * ___strtok;
-
-extern inline char * strtok(char * s,const char * ct)
-{
-register char * __res;
-__asm__("testl %1,%1\n\t"
-	"jne 1f\n\t"
-	"testl %0,%0\n\t"
-	"je 8f\n\t"
-	"movl %0,%1\n"
-	"1:\txorl %0,%0\n\t"
-	"movl $-1,%%ecx\n\t"
-	"xorl %%eax,%%eax\n\t"
-	"cld\n\t"
-	"movl %4,%%edi\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"notl %%ecx\n\t"
-	"decl %%ecx\n\t"
-	"je 7f\n\t"			/* empty delimeter-string */
-	"movl %%ecx,%%edx\n"
-	"2:\tlodsb\n\t"
-	"testb %%al,%%al\n\t"
-	"je 7f\n\t"
-	"movl %4,%%edi\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"je 2b\n\t"
-	"decl %1\n\t"
-	"cmpb $0,(%1)\n\t"
-	"je 7f\n\t"
-	"movl %1,%0\n"
-	"3:\tlodsb\n\t"
-	"testb %%al,%%al\n\t"
-	"je 5f\n\t"
-	"movl %4,%%edi\n\t"
-	"movl %%edx,%%ecx\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"jne 3b\n\t"
-	"decl %1\n\t"
-	"cmpb $0,(%1)\n\t"
-	"je 5f\n\t"
-	"movb $0,(%1)\n\t"
-	"incl %1\n\t"
-	"jmp 6f\n"
-	"5:\txorl %1,%1\n"
-	"6:\tcmpb $0,(%0)\n\t"
-	"jne 7f\n\t"
-	"xorl %0,%0\n"
-	"7:\ttestl %0,%0\n\t"
-	"jne 8f\n\t"
-	"movl %0,%1\n"
-	"8:"
-	:"=b" (__res),"=S" (___strtok)
-	:"0" (___strtok),"1" (s),"g" (ct)
-	:"ax","cx","dx","di","memory");
-return __res;
-}
-
-extern inline void * memcpy(void * to, const void * from, size_t n)
-{
-__asm__("cld\n\t"
-	"movl %%edx, %%ecx\n\t"
-	"shrl $2,%%ecx\n\t"
-	"rep ; movsl\n\t"
-	"testb $1,%%dl\n\t"
-	"je 1f\n\t"
-	"movsb\n"
-	"1:\ttestb $2,%%dl\n\t"
-	"je 2f\n\t"
-	"movsw\n"
-	"2:\n"
-	: /* no output */
-	:"d" (n),"D" ((long) to),"S" ((long) from)
-	: "cx","di","si","memory");
-return (to);
-}
-
-extern inline void * memmove(void * dest,const void * src, size_t n)
-{
-if (dest<src)
-__asm__("cld\n\t"
-	"rep\n\t"
-	"movsb"
-	: /* no output */
-	:"c" (n),"S" (src),"D" (dest)
-	:"cx","si","di");
-else
-__asm__("std\n\t"
-	"rep\n\t"
-	"movsb\n\t"
-	"cld"
-	: /* no output */
-	:"c" (n),
-	 "S" (n-1+(const char *)src),
-	 "D" (n-1+(char *)dest)
-	:"cx","si","di","memory");
-return dest;
-}
-
-extern inline int memcmp(const void * cs,const void * ct,size_t count)
-{
-register int __res __asm__("ax");
-__asm__("cld\n\t"
-	"repe\n\t"
-	"cmpsb\n\t"
-	"je 1f\n\t"
-	"movl $1,%%eax\n\t"
-	"jb 1f\n\t"
-	"negl %%eax\n"
-	"1:"
-	:"=a" (__res):"0" (0),"D" (cs),"S" (ct),"c" (count)
-	:"si","di","cx");
-return __res;
-}
-
-extern inline void * memchr(const void * cs,char c,size_t count)
-{
-register void * __res __asm__("di");
-if (!count)
-	return NULL;
-__asm__("cld\n\t"
-	"repne\n\t"
-	"scasb\n\t"
-	"je 1f\n\t"
-	"movl $1,%0\n"
-	"1:\tdecl %0"
-	:"=D" (__res):"a" (c),"D" (cs),"c" (count)
-	:"cx");
-return __res;
-}
-
-extern inline void * memset(void * s,char c,size_t count)
-{
-__asm__("cld\n\t"
-	"rep\n\t"
-	"stosb"
-	: /* no output */
-	:"a" (c),"D" (s),"c" (count)
-	:"cx","di","memory");
-return s;
-}
-
+/*
+ * Prefer GNU inline semantics that remain predictable with modern GCC.
+ *
+ * __always_inline__ is deliberately not used: forcing every routine
+ * inline can increase kernel size considerably. At -O2, GCC can inline
+ * these functions when profitable.
+ */
+#ifndef __STRING_INLINE
+#define __STRING_INLINE extern __inline__ __attribute__((__gnu_inline__))
 #endif
+
+__STRING_INLINE char *strcpy(char *dest, const char *src)
+{
+	char *ret = dest;
+
+	while ((*dest++ = *src++) != '\0')
+		;
+
+	return ret;
+}
+
+__STRING_INLINE char *strncpy(char *dest, const char *src, size_t count)
+{
+	char *ret = dest;
+
+	while (count != 0) {
+		char ch = *src;
+
+		*dest++ = ch;
+		--count;
+
+		if (ch == '\0') {
+			while (count != 0) {
+				*dest++ = '\0';
+				--count;
+			}
+			break;
+		}
+
+		++src;
+	}
+
+	return ret;
+}
+
+__STRING_INLINE char *strcat(char *dest, const char *src)
+{
+	char *ret = dest;
+
+	while (*dest != '\0')
+		++dest;
+
+	while ((*dest++ = *src++) != '\0')
+		;
+
+	return ret;
+}
+
+__STRING_INLINE char *strncat(char *dest, const char *src, size_t count)
+{
+	char *ret = dest;
+
+	while (*dest != '\0')
+		++dest;
+
+	while (count != 0 && *src != '\0') {
+		*dest++ = *src++;
+		--count;
+	}
+
+	*dest = '\0';
+
+	return ret;
+}
+
+__STRING_INLINE int strcmp(const char *cs, const char *ct)
+{
+	const unsigned char *s1 = (const unsigned char *)cs;
+	const unsigned char *s2 = (const unsigned char *)ct;
+
+	while (*s1 == *s2) {
+		if (*s1 == '\0')
+			return 0;
+		++s1;
+		++s2;
+	}
+
+	/*
+	 * Preserve the historical Linux implementation's normalized result:
+	 * -1, 0, or 1 rather than the byte-value difference.
+	 */
+	return (*s1 < *s2) ? -1 : 1;
+}
+
+__STRING_INLINE int strncmp(const char *cs, const char *ct, size_t count)
+{
+	const unsigned char *s1 = (const unsigned char *)cs;
+	const unsigned char *s2 = (const unsigned char *)ct;
+
+	while (count != 0) {
+		if (*s1 != *s2)
+			return (*s1 < *s2) ? -1 : 1;
+
+		if (*s1 == '\0')
+			return 0;
+
+		++s1;
+		++s2;
+		--count;
+	}
+
+	return 0;
+}
+
+__STRING_INLINE char *strchr(const char *s, char c)
+{
+	char ch = c;
+
+	for (;;) {
+		if (*s == ch)
+			return (char *)s;
+
+		if (*s == '\0')
+			return NULL;
+
+		++s;
+	}
+}
+
+__STRING_INLINE char *strrchr(const char *s, char c)
+{
+	const char *last = NULL;
+	char ch = c;
+
+	do {
+		if (*s == ch)
+			last = s;
+	} while (*s++ != '\0');
+
+	return (char *)last;
+}
+
+__STRING_INLINE size_t strspn(const char *cs, const char *ct)
+{
+	const char *start = cs;
+
+	while (*cs != '\0') {
+		const char *accept = ct;
+
+		while (*accept != '\0' && *accept != *cs)
+			++accept;
+
+		if (*accept == '\0')
+			break;
+
+		++cs;
+	}
+
+	return (size_t)(cs - start);
+}
+
+__STRING_INLINE size_t strcspn(const char *cs, const char *ct)
+{
+	const char *start = cs;
+
+	while (*cs != '\0') {
+		const char *reject = ct;
+
+		while (*reject != '\0' && *reject != *cs)
+			++reject;
+
+		if (*reject != '\0')
+			break;
+
+		++cs;
+	}
+
+	return (size_t)(cs - start);
+}
+
+__STRING_INLINE char *strpbrk(const char *cs, const char *ct)
+{
+	while (*cs != '\0') {
+		const char *accept = ct;
+
+		while (*accept != '\0') {
+			if (*accept == *cs)
+				return (char *)cs;
+			++accept;
+		}
+
+		++cs;
+	}
+
+	return NULL;
+}
+
+__STRING_INLINE char *strstr(const char *cs, const char *ct)
+{
+	const char *haystack;
+
+	if (*ct == '\0')
+		return (char *)cs;
+
+	for (haystack = cs; *haystack != '\0'; ++haystack) {
+		const char *h = haystack;
+		const char *n = ct;
+
+		while (*n != '\0' && *h == *n) {
+			++h;
+			++n;
+		}
+
+		if (*n == '\0')
+			return (char *)haystack;
+	}
+
+	return NULL;
+}
+
+__STRING_INLINE size_t strlen(const char *s)
+{
+	const char *start = s;
+
+	while (*s != '\0')
+		++s;
+
+	return (size_t)(s - start);
+}
+
+/*
+ * Historical non-reentrant strtok state.
+ *
+ * Keep the symbol name unchanged because another translation unit may
+ * provide its storage. Do not make it static here without first checking
+ * the existing definition and symbol table.
+ */
+extern char *___strtok;
+
+__STRING_INLINE char *strtok(char *s, const char *ct)
+{
+	char *token;
+
+	if (s == NULL)
+		s = ___strtok;
+
+	if (s == NULL)
+		return NULL;
+
+	/*
+	 * Skip leading delimiter characters.
+	 *
+	 * If ct is empty, no character is a delimiter, so the whole remaining
+	 * string becomes one token.
+	 */
+	while (*s != '\0') {
+		const char *delim = ct;
+
+		while (*delim != '\0' && *delim != *s)
+			++delim;
+
+		if (*delim == '\0')
+			break;
+
+		++s;
+	}
+
+	if (*s == '\0') {
+		___strtok = NULL;
+		return NULL;
+	}
+
+	token = s;
+
+	while (*s != '\0') {
+		const char *delim = ct;
+
+		while (*delim != '\0' && *delim != *s)
+			++delim;
+
+		if (*delim != '\0') {
+			*s = '\0';
+			___strtok = s + 1;
+			return token;
+		}
+
+		++s;
+	}
+
+	___strtok = NULL;
+	return token;
+}
+
+__STRING_INLINE void *memcpy(void *to, const void *from, size_t n)
+{
+	unsigned char *dest = (unsigned char *)to;
+	const unsigned char *src = (const unsigned char *)from;
+	void *ret = to;
+
+	while (n != 0) {
+		*dest++ = *src++;
+		--n;
+	}
+
+	return ret;
+}
+
+__STRING_INLINE void *memmove(void *dest, const void *src, size_t n)
+{
+	unsigned char *d = (unsigned char *)dest;
+	const unsigned char *s = (const unsigned char *)src;
+	void *ret = dest;
+
+	if (d == s || n == 0)
+		return ret;
+
+	/*
+	 * Compare integer addresses instead of relationally comparing pointers
+	 * to unrelated C objects. On this 32-bit kernel, unsigned long can hold
+	 * any data pointer.
+	 */
+	if ((unsigned long)d < (unsigned long)s) {
+		while (n != 0) {
+			*d++ = *s++;
+			--n;
+		}
+	} else {
+		d += n;
+		s += n;
+
+		while (n != 0) {
+			*--d = *--s;
+			--n;
+		}
+	}
+
+	return ret;
+}
+
+__STRING_INLINE int memcmp(const void *cs, const void *ct, size_t count)
+{
+	const unsigned char *s1 = (const unsigned char *)cs;
+	const unsigned char *s2 = (const unsigned char *)ct;
+
+	while (count != 0) {
+		if (*s1 != *s2)
+			return (*s1 < *s2) ? -1 : 1;
+
+		++s1;
+		++s2;
+		--count;
+	}
+
+	return 0;
+}
+
+__STRING_INLINE void *memchr(const void *cs, char c, size_t count)
+{
+	const unsigned char *s = (const unsigned char *)cs;
+	unsigned char ch = (unsigned char)c;
+
+	while (count != 0) {
+		if (*s == ch)
+			return (void *)s;
+
+		++s;
+		--count;
+	}
+
+	return NULL;
+}
+
+__STRING_INLINE void *memset(void *s, char c, size_t count)
+{
+	unsigned char *dest = (unsigned char *)s;
+	unsigned char ch = (unsigned char)c;
+	void *ret = s;
+
+	while (count != 0) {
+		*dest++ = ch;
+		--count;
+	}
+
+	return ret;
+}
+
+#undef __STRING_INLINE
+
+#endif /* _LINUX_STRING_H_ */
