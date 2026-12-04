@@ -69,7 +69,7 @@ _main:
 	cld
 	rep
 	movsw
-	jmpi	go,INITSEG
+	jmp	INITSEG:go
 
 go:	mov	ax,cs		
 	mov	dx,0x4000-12	; 0x4000 is arbitrary value >= length of
@@ -243,7 +243,7 @@ root_defined:
 ; the setup-routine loaded directly after
 ; the bootblock:
 
-	jmpi	0,SETUPSEG
+	jmp	SETUPSEG:0
 
 ; This routine loads the system at address 0x10000, making sure
 ; no 64kB boundaries are crossed. We try to load it as fast as
