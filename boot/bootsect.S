@@ -67,8 +67,7 @@ _main:
 	sub	si,si
 	sub	di,di
 	cld
-	rep
-	movsw
+	rep     movsw
 	jmp	INITSEG:go
 
 go:	mov	ax,cs		
