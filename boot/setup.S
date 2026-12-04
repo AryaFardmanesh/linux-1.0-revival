@@ -1,3 +1,17 @@
+/**
+ * linux-1.0-revival/boot/setup.S
+ *
+ * Bootloader setup
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ * Modernization & Porting:
+ *   Copyright (C) 2026 Arya Fardmanesh <AryaFardmanesh.1383@gmail.com>
+ *
+ * Original Authors & Historical Lineage:
+ *   Copyright (C) 1991, 1992 Linus Torvalds
+ */
+
 [org 0]
 [bits 16]
 [cpu 386]
