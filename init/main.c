@@ -1,7 +1,15 @@
-/*
- *  linux/init/main.c
+/**
+ * linux-1.0-revival/init/main.c
  *
- *  Copyright (C) 1991, 1992  Linus Torvalds
+ * System init
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ *
+ * Modernization & Porting:
+ *   Copyright (C) 2026 Arya Fardmanesh <AryaFardmanesh.1383@gmail.com>
+ *
+ * Original Authors & Historical Lineage:
+ *   Copyright (C) 1991, 1992 Linus Torvalds
  */
 
 #include <stdarg.h>
@@ -93,7 +101,7 @@ extern void aha152x_setup(char *str, int *ints);
 extern void sound_setup(char *str, int *ints);
 #ifdef CONFIG_SBPCD
 extern void sbpcd_setup(char *str, int *ints);
-#endif CONFIG_SBPCD
+#endif /* CONFIG_SBPCD */
 
 #ifdef CONFIG_SYSVIPC
 extern void ipc_init(void);
@@ -204,7 +212,7 @@ struct {
 #endif
 #ifdef CONFIG_SBPCD
 	{ "sbpcd=", sbpcd_setup },
-#endif CONFIG_SBPCD
+#endif /* CONFIG_SBPCD */
 	{ 0, 0 }
 };
 
