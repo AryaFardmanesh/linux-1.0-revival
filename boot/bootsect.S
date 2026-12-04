@@ -7,7 +7,7 @@
 ; versions of linux which compress the kernel
 ;
 #include <linux/config.h>
-SYSSIZE = DEF_SYSSIZE
+SYSSIZE equ DEF_SYSSIZE
 ;
 ;	bootsect.s		Copyright (C) 1991, 1992 Linus Torvalds
 ;	modified by Drew Eckhardt
@@ -32,7 +32,7 @@ SYSSIZE = DEF_SYSSIZE
 ; read errors will result in a unbreakable loop. Reboot by hand. It
 ; loads pretty fast by getting whole tracks at a time whenever possible.
 
-.text
+.text:
 
 SETUPSECS equ 4				; nr of setup-sectors
 BOOTSEG   equ 0x07C0			; original address of boot-sector
@@ -54,16 +54,16 @@ SWAP_DEV equ 0
 #endif
 
 ; ld86 requires an entry symbol. This may as well be the usual one.
-.globl	_main
+; .globl	_main
 _main:
 #if 0 /* hook for debugger, harmless unless BIOS is fussy (old HP) */
 	int	3
 #endif
-	mov	ax,#BOOTSEG
+	mov	ax,BOOTSEG
 	mov	ds,ax
-	mov	ax,#INITSEG
+	mov	ax,INITSEG
 	mov	es,ax
-	mov	cx,#256
+	mov	cx,256
 	sub	si,si
 	sub	di,di
 	cld
@@ -72,7 +72,7 @@ _main:
 	jmpi	go,INITSEG
 
 go:	mov	ax,cs		
-	mov	dx,#0x4000-12	; 0x4000 is arbitrary value >= length of
+	mov	dx,0x4000-12	; 0x4000 is arbitrary value >= length of
 				; bootsect + length of setup + room for stack
 				; 12 is disk parm size
 
@@ -103,14 +103,14 @@ go:	mov	ax,cs
  *		fs = 0, gs = parameter table segment
  */
 
-	push	#0
+	push	0
 	pop	fs
-	mov	bx,#0x78		; fs:bx is parameter table address
+	mov	bx,0x78		; fs:bx is parameter table address
 	seg fs
 	lgs	si,(bx)			; gs:si is source
 
 	mov	di,dx			; es:di is destination
-	mov	cx,#6			; copy 12 bytes
+	mov	cx,6			; copy 12 bytes
 	cld
 
 	rep
@@ -138,9 +138,9 @@ go:	mov	ax,cs
 
 load_setup:
 	xor	dx, dx			; drive 0, head 0
-	mov	cx,#0x0002		; sector 2, track 0
-	mov	bx,#0x0200		; address = 512, in INITSEG
-	mov	ax,#0x0200+SETUPSECS	; service 2, nr of sectors
+	mov	cx,0x0002		; sector 2, track 0
+	mov	bx,0x0200		; address = 512, in INITSEG
+	mov	ax,0x0200+SETUPSECS	; service 2, nr of sectors
 					; (assume all on head 0, track 0)
 	int	0x13			; read it
 	jnc	ok_load_setup		; ok - continue
@@ -167,7 +167,7 @@ ok_load_setup:
 ; fatal not to check the error code.
 
 	xor	dl,dl
-	mov	ah,#0x08		; AH=8 is get drive parameters
+	mov	ah,0x08		; AH=8 is get drive parameters
 	int	0x13
 	xor	ch,ch
 #else
@@ -177,41 +177,41 @@ ok_load_setup:
 ; Otherwise guess 9.
 
 	xor	dx, dx			; drive 0, head 0
-	mov	cx,#0x0012		; sector 18, track 0
-	mov	bx,#0x0200+SETUPSECS*0x200  ; address after setup (es = cs)
-	mov	ax,#0x0201		; service 2, 1 sector
+	mov	cx, 0x0012		; sector 18, track 0
+	mov	bx, 0x0200+SETUPSECS*0x200  ; address after setup (es = cs)
+	mov	ax, 0x0201		; service 2, 1 sector
 	int	0x13
 	jnc	got_sectors
-	mov	cl,#0x0f		; sector 15
-	mov	ax,#0x0201		; service 2, 1 sector
+	mov	cl, 0x0f		; sector 15
+	mov	ax, 0x0201		; service 2, 1 sector
 	int	0x13
 	jnc	got_sectors
-	mov	cl,#0x09
+	mov	cl, 0x09
 
 #endif
 
 got_sectors:
 	seg cs
 	mov	sectors,cx
-	mov	ax,#INITSEG
+	mov	ax,INITSEG
 	mov	es,ax
 
 ; Print some inane message
 
-	mov	ah,#0x03		; read cursor pos
+	mov	ah,0x03		; read cursor pos
 	xor	bh,bh
 	int	0x10
 	
-	mov	cx,#9
-	mov	bx,#0x0007		; page 0, attribute 7 (normal)
-	mov	bp,#msg1
-	mov	ax,#0x1301		; write string, move cursor
+	mov	cx,9
+	mov	bx,0x0007		; page 0, attribute 7 (normal)
+	mov	bp,msg1
+	mov	ax,0x1301		; write string, move cursor
 	int	0x10
 
 ; ok, we've written the message, now
 ; we want to load the system (at 0x10000)
 
-	mov	ax,#SYSSEG
+	mov	ax,SYSSEG
 	mov	es,ax		; segment of 0x010000
 	call	read_it
 	call	kill_motor
@@ -228,13 +228,13 @@ got_sectors:
 	jne	root_defined
 	seg cs
 	mov	bx,sectors
-	mov	ax,#0x0208		; /dev/ps0 - 1.2Mb
-	cmp	bx,#15
+	mov	ax,0x0208		; /dev/ps0 - 1.2Mb
+	cmp	bx,15
 	je	root_defined
-	mov	ax,#0x021c		; /dev/PS0 - 1.44Mb
-	cmp	bx,#18
+	mov	ax,0x021c		; /dev/PS0 - 1.44Mb
+	cmp	bx,18
 	je	root_defined
-	mov	ax,#0x0200		; /dev/fd0 - autodetect
+	mov	ax,0x0200		; /dev/fd0 - autodetect
 root_defined:
 	seg cs
 	mov	root_dev,ax
@@ -257,12 +257,12 @@ track:	.word 0			; current track
 
 read_it:
 	mov ax,es
-	test ax,#0x0fff
+	test ax,0x0fff
 die:	jne die			; es must be at 64kB boundary
 	xor bx,bx		; bx is starting address within segment
 rp_read:
 	mov ax,es
-	sub ax,#SYSSEG
+	sub ax,SYSSEG
 	cmp ax,syssize		; have we loaded all yet?
 	jbe ok1_read
 	ret
@@ -271,13 +271,13 @@ ok1_read:
 	mov ax,sectors
 	sub ax,sread
 	mov cx,ax
-	shl cx,#9
+	shl cx,9
 	add cx,bx
 	jnc ok2_read
 	je ok2_read
 	xor ax,ax
 	sub ax,bx
-	shr ax,#9
+	shr ax,9
 ok2_read:
 	call read_track
 	mov cx,ax
@@ -285,7 +285,7 @@ ok2_read:
 	seg cs
 	cmp ax,sectors
 	jne ok3_read
-	mov ax,#1
+	mov ax,1
 	sub ax,head
 	jne ok4_read
 	inc track
@@ -294,11 +294,11 @@ ok4_read:
 	xor ax,ax
 ok3_read:
 	mov sread,ax
-	shl cx,#9
+	shl cx,9
 	add bx,cx
 	jnc rp_read
 	mov ax,es
-	add ah,#0x10
+	add ah,0x10
 	mov es,ax
 	xor bx,bx
 	jmp rp_read
@@ -306,8 +306,8 @@ ok3_read:
 read_track:
 	pusha
 	pusha	
-	mov	ax, #0xe2e 	; loading... message 2e = .
-	mov	bx, #7
+	mov	ax, 0xe2e 	; loading... message 2e = .
+	mov	bx, 7
  	int	0x10
 	popa		
 
@@ -317,8 +317,8 @@ read_track:
 	mov	ch,dl
 	mov	dx,head
 	mov	dh,dl
-	and	dx,#0x0100
-	mov	ah,#2
+	and	dx,0x0100
+	mov	ah,2
 	
 	push	dx				; save for error dump
 	push	cx
@@ -327,7 +327,7 @@ read_track:
 
 	int	0x13
 	jc	bad_rt
-	add	sp, #8
+	add	sp, 8
 	popa
 	ret
 
@@ -340,7 +340,7 @@ bad_rt:	push	ax				; save error code
 	int 0x13
 	
 
-	add	sp, #10
+	add	sp, 10
 	popa	
 	jmp read_track
 
@@ -358,7 +358,7 @@ bad_rt:	push	ax				; save error code
 */
  
 print_all:
-	mov	cx, #5		; error code + 4 registers
+	mov	cx, 5		; error code + 4 registers
 	mov	bp, sp	
 
 print_loop:
@@ -368,27 +368,27 @@ print_loop:
 	cmp	cl, 5
 	jae	no_reg		; see if register name is needed
 	
-	mov	ax, #0xe05 + 'A - 1
+	mov	ax, 0xe05 + 'A - 1
 	sub	al, cl
 	int	0x10
 
-	mov	al, #'X
+	mov	al, 'X
 	int	0x10
 
-	mov	al, #':
+	mov	al, ':
 	int	0x10
 
 no_reg:
-	add	bp, #2		; next register
+	add	bp, 2		; next register
 	call	print_hex	; print it
 	pop	cx
 	loop	print_loop
 	ret
 
 print_nl:
-	mov	ax, #0xe0d	; CR
+	mov	ax, 0xe0d	; CR
 	int	0x10
-	mov	al, #0xa	; LF
+	mov	al, 0xa 	; LF
 	int 	0x10
 	ret
 
@@ -398,17 +398,17 @@ print_nl:
 */
 
 print_hex:
-	mov	cx, #4		; 4 hex digits
+	mov	cx, 4		; 4 hex digits
 	mov	dx, (bp)	; load word into dx
 print_digit:
-	rol	dx, #4		; rotate so that lowest 4 bits are used
-	mov	ah, #0xe	
+	rol	dx, 4		; rotate so that lowest 4 bits are used
+	mov	ah, 0xe	
 	mov	al, dl		; mask off so we have only next nibble
-	and	al, #0xf
-	add	al, #'0		; convert to 0-based digit
-	cmp	al, #'9		; check for overflow
+	and	al, 0xf
+	add	al, '0		; convert to 0-based digit
+	cmp	al, '9		; check for overflow
 	jbe	good_digit
-	add	al, #'A - '0 - 10
+	add	al, 'A - '0 - 10
 
 good_digit:
 	int	0x10
@@ -423,7 +423,7 @@ good_digit:
  */
 kill_motor:
 	push dx
-	mov dx,#0x3f2
+	mov dx,0x3f2
 	xor al, al
 	outb
 	pop dx
