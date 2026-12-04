@@ -105,24 +105,19 @@ go:	mov	ax,cs
 	push	0
 	pop	fs
 	mov	bx,0x78		; fs:bx is parameter table address
-	seg fs
-	lgs	si,[bx]			; gs:si is source
+	lgs	si,[fs:bx]			; gs:si is source
 
 	mov	di,dx			; es:di is destination
 	mov	cx,6			; copy 12 bytes
 	cld
 
-	rep
-	seg gs
-	movsw
+	rep gs movsw
 
 	mov	di,dx
-	movb	4[di],*18		; patch sector count
+	movb	[di + 4],18		; patch sector count
 
-	seg fs
-	mov	[bx],di
-	seg fs
-	mov	2[bx],es
+	mov	[fs:bx],di
+	mov	[fs:bx + 2],es
 
 	mov	ax,cs
 	mov	fs,ax
@@ -190,8 +185,7 @@ ok_load_setup:
 #endif
 
 got_sectors:
-	seg cs
-	mov	sectors,cx
+	mov	[cs:sectors],cx
 	mov	ax,INITSEG
 	mov	es,ax
 
@@ -221,12 +215,10 @@ got_sectors:
 ; Otherwise, either /dev/PS0 (2,28) or /dev/at0 (2,8), depending
 ; on the number of sectors that the BIOS reports currently.
 
-	seg cs
-	mov	ax,root_dev
+	mov	ax,[cs:root_dev]
 	or	ax,ax
 	jne	root_defined
-	seg cs
-	mov	bx,sectors
+	mov	bx,[cs:sectors]
 	mov	ax,0x0208		; /dev/ps0 - 1.2Mb
 	cmp	bx,15
 	je	root_defined
@@ -235,8 +227,7 @@ got_sectors:
 	je	root_defined
 	mov	ax,0x0200		; /dev/fd0 - autodetect
 root_defined:
-	seg cs
-	mov	root_dev,ax
+	mov	[cs:root_dev],ax
 
 ; after that (everyting loaded), we jump to
 ; the setup-routine loaded directly after
@@ -266,8 +257,7 @@ rp_read:
 	jbe ok1_read
 	ret
 ok1_read:
-	seg cs
-	mov ax,sectors
+	mov ax,[cs:sectors]
 	sub ax,sread
 	mov cx,ax
 	shl cx,9
@@ -281,8 +271,7 @@ ok2_read:
 	call read_track
 	mov cx,ax
 	add ax,sread
-	seg cs
-	cmp ax,sectors
+	cmp ax,[cs:sectors]
 	jne ok3_read
 	mov ax,1
 	sub ax,head
@@ -367,14 +356,14 @@ print_loop:
 	cmp	cl, 5
 	jae	no_reg		; see if register name is needed
 	
-	mov	ax, 0xe05 + 'A - 1
+	mov	ax, 0xe05 + 'A' - 1
 	sub	al, cl
 	int	0x10
 
-	mov	al, 'X
+	mov	al, 'X'
 	int	0x10
 
-	mov	al, ':
+	mov	al, ':'
 	int	0x10
 
 no_reg:
@@ -404,10 +393,10 @@ print_digit:
 	mov	ah, 0xe	
 	mov	al, dl		; mask off so we have only next nibble
 	and	al, 0xf
-	add	al, '0		; convert to 0-based digit
-	cmp	al, '9		; check for overflow
+	add	al, '0'		; convert to 0-based digit
+	cmp	al, '9'		; check for overflow
 	jbe	good_digit
-	add	al, 'A - '0 - 10
+	add	al, 'A' - '0' - 10
 
 good_digit:
 	int	0x10
@@ -424,7 +413,7 @@ kill_motor:
 	push dx
 	mov dx,0x3f2
 	xor al, al
-	outb
+	out dx, al
 	pop dx
 	ret
 
