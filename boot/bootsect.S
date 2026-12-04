@@ -1,5 +1,6 @@
 [org 0x7C00]
 [bits 16]
+[cpu 386]
 
 ;
 ; SYS_SIZE is the number of clicks (16 bytes) to be loaded.
@@ -113,8 +114,8 @@ go:	mov	ax,cs
 
 	rep gs movsw
 
-	mov	di,dx
-	movb	[di + 4],18		; patch sector count
+	mov		di,dx
+	mov byte	[di + 4],18		; patch sector count
 
 	mov	[fs:bx],di
 	mov	[fs:bx + 2],es
@@ -241,9 +242,9 @@ root_defined:
 ;
 ; in:	es - starting address segment (normally 0x1000)
 ;
-sread:	.word 1+SETUPSECS	; sectors read of current track
-head:	.word 0			; current head
-track:	.word 0			; current track
+sread:	dw 1+SETUPSECS	; sectors read of current track
+head:	dw 0			; current head
+track:	dw 0			; current track
 
 read_it:
 	mov ax,es
@@ -276,12 +277,12 @@ ok2_read:
 	mov ax,1
 	sub ax,head
 	jne ok4_read
-	inc track
+	inc [track]
 ok4_read:
-	mov head,ax
+	mov [head],ax
 	xor ax,ax
 ok3_read:
-	mov sread,ax
+	mov [sread],ax
 	shl cx,9
 	add bx,cx
 	jnc rp_read
@@ -418,24 +419,25 @@ kill_motor:
 	ret
 
 sectors:
-	.word 0
+	dw 0
 
 msg1:
-	.byte 13,10
-	.ascii "Loading"
+	db 13,10
+	db "Loading"
 
-.org 498
+times 498 - ($ - $$) db 0
+
 root_flags:
-	.word CONFIG_ROOT_RDONLY
+	dw CONFIG_ROOT_RDONLY
 syssize:
-	.word SYSSIZE
+	dw SYSSIZE
 swap_dev:
-	.word SWAP_DEV
+	dw SWAP_DEV
 ram_size:
-	.word RAMDISK
+	dw RAMDISK
 vid_mode:
-	.word SVGA_MODE
+	dw SVGA_MODE
 root_dev:
-	.word ROOT_DEV
+	dw ROOT_DEV
 boot_flag:
-	.word 0xAA55
+	dw 0xAA55
