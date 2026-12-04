@@ -106,7 +106,7 @@ go:	mov	ax,cs
 	pop	fs
 	mov	bx,0x78		; fs:bx is parameter table address
 	seg fs
-	lgs	si,(bx)			; gs:si is source
+	lgs	si,[bx]			; gs:si is source
 
 	mov	di,dx			; es:di is destination
 	mov	cx,6			; copy 12 bytes
@@ -117,12 +117,12 @@ go:	mov	ax,cs
 	movsw
 
 	mov	di,dx
-	movb	4(di),*18		; patch sector count
+	movb	4[di],*18		; patch sector count
 
 	seg fs
-	mov	(bx),di
+	mov	[bx],di
 	seg fs
-	mov	2(bx),es
+	mov	2[bx],es
 
 	mov	ax,cs
 	mov	fs,ax
@@ -398,7 +398,7 @@ print_nl:
 
 print_hex:
 	mov	cx, 4		; 4 hex digits
-	mov	dx, (bp)	; load word into dx
+	mov	dx, [bp]	; load word into dx
 print_digit:
 	rol	dx, 4		; rotate so that lowest 4 bits are used
 	mov	ah, 0xe	
