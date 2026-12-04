@@ -27,9 +27,11 @@ HOST_CFLAGS = -Wall -Werror -Wextra -O2 -I$(TOPDIR)/include
 #
 # Kernel Compiler Config
 #
+GCC_INC := $(shell $(CC) $(CFLAGS) -print-file-name=include)
+
 CC      = gcc -D__KERNEL__
 CPP     = $(CC) -E -I$(TOPDIR)/include
-CFLAGS  = -ffreestanding -nostdinc -I$(TOPDIR)/include \
+CFLAGS  = -ffreestanding -nostdinc -isystem $(GCC_INC) -I$(TOPDIR)/include \
 	-Wall -Wstrict-prototypes -O2 -fomit-frame-pointer -pipe \
 	-fno-builtin -fno-stack-protector -fno-pie -no-pie \
 	-fno-strict-aliasing -fno-aggressive-loop-optimizations \
@@ -37,7 +39,6 @@ CFLAGS  = -ffreestanding -nostdinc -I$(TOPDIR)/include \
 AS      = nasm -f elf32
 LD      = ld
 LDFLAGS = -m elf_i386
-
 
 #
 # Bootloader Assembler Config
